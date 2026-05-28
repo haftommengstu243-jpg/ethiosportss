@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EthioSports</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0f1e; color: #fff; font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+header { background: #0d1428; border-bottom: 1px solid #1e2d50; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+.logo { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 2px; color: #00d4aa; }
+.logo span { color: #fff; }
+.tabs { display: flex; gap: 8px; padding: 16px 20px 0; }
+.tab { padding: 8px 20px; border-radius: 20px; border: 1px solid #1e2d50; background: transparent; color: #8899bb; cursor: pointer; font-size: 14px; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+.tab.active { background: #00d4aa; color: #0a0f1e; border-color: #00d4aa; font-weight: 500; }
+.section { padding: 16px 20px; }
+.section-title { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 1px; color: #8899bb; margin-bottom: 12px; }
+.match-card { background: #0d1428; border: 1px solid #1e2d50; border-radius: 12px; padding: 16px; margin-bottom: 10px; }
+.match-header { font-size: 11px; color: #8899bb; margin-bottom: 12px; display: flex; justify-content: space-between; }
+.match-teams { display: flex; align-items: center; justify-content: space-between; }
+.team { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
+.team-name { font-size: 13px; font-weight: 500; text-align: center; }
+.team-badge { width: 36px; height: 36px; border-radius: 50%; background: #1e2d50; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.score-box { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.score { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: #fff; }
+.score-sep { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: #1e2d50; }
+.status-live { background: #ff3b5c; color: #fff; font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+.status-ft { background: #1e2d50; color: #8899bb; font-size: 10px; padding: 2px 8px; border-radius: 10px; }
+.status-ns { background: #00d4aa22; color: #00d4aa; font-size: 10px; padding: 2px 8px; border-radius: 10px; }
+.standing-card { background: #0d1428; border: 1px solid #1e2d50; border-radius: 12px; overflow: hidden; }
+.standing-header { display: grid; grid-template-columns: 32px 1fr 36px 36px 36px 36px 40px; gap: 4px; padding: 10px 12px; font-size: 11px; color: #8899bb; border-bottom: 1px solid #1e2d50; }
+.standing-row { display: grid; grid-template-columns: 32px 1fr 36px 36px 36px 36px 40px; gap: 4px; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #0a0f1e; align-items: center; }
+.standing-row:last-child { border-bottom: none; }
+.rank { color: #8899bb; font-size: 12px; }
+.rank.top { color: #00d4aa; font-weight: 500; }
+.pts { font-weight: 500; color: #00d4aa; text-align: right; }
+.stat { text-align: center; color: #8899bb; }
+.loading { text-align: center; padding: 40px; color: #8899bb; }
+.error { text-align: center; padding: 20px; color: #ff3b5c; font-size: 13px; }
+.hidden { display: none; }
+.api-note { font-size: 11px; color: #8899bb; padding: 8px 20px; }
+</style>
+</head>
+<body>
+<header>
+<div class="logo"><span>Ethio</span>Sports</div>
+<div style="font-size:11px;color:#8899bb">EPL & UCL</div>
+</header>
+<div class="tabs">
+<button class="tab active" onclick="showTab('matches',event)">Matches</button>
+<button class="tab" onclick="showTab('standings',event)">Standings</button>
+</div>
+<div id="matches-tab" class="section">
+<div class="section-title">Today's Matches</div>
+<div id="matches-container"><div class="loading">Loading...</div></div>
+</div>
+<div id="standings-tab" class="section hidden">
+<div class="section-title">Premier League</div>
+<div id="epl-standings" class="standing-card"><div class="loading">Loading...</div></div>
+<br>
+<div class="section-title">Champions League</div>
+<div id="ucl-standings" class="standing-card"><div class="loading">Loading...</div></div>
+</div>
+<div class="api-note">Data: API-Football</div>
+<script>
+const API_KEY="0953de858435cfd8b3a62173e890cfde";
+const BASE="https://v3.football.api-sports.io";
+const EPL=39,UCL=2,SEASON=2024;
+function showTab(tab,e){
+document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+e.target.classList.add('active');
+document.getElementById('matches-tab').classList.toggle('hidden',tab!=='matches');
+document.getElementById('standings-tab').classList.toggle('hidden',tab!=='standings');
+if(tab==='standings')loadStandings();
+}
+async function apiFetch(ep,p){
+const url=new URL(BASE+'/'+ep);
+Object.entries(p).forEach(([k,v])=>url.searchParams.append(k,v));
+const r=await fetch(url,{headers:{'x-apisports-key':API_KEY}});
+return r.json();
+}
+function today(){return new Date().toISOString().split('T')[0];}
+function matchCard(f){
+const h=f.teams.home.name,a=f.teams.away.name;
+const s=f.fixture.status.short;
+const sh=f.goals.home??'-',sa=f.goals.away??'-';
+const t=f.fixture.date.substring(11,16);
+const lg=f.league.name;
+let badge='';
+if(['1H','2H','HT','ET','P'].includes(s))badge=`<span class="status-live">LIVE</span>`;
+else if(['FT','AET','PEN'].includes(s))badge=`<span class="status-ft">FT</span>`;
+else badge=`<span class="status-ns">${t}</span>`;
+return`<div class="match-card"><div class="match-header"><span>${lg}</span>${badge}</div><div class="match-teams"><div class="team"><div class="team-badge">${h.charAt(0)}</div><div class="team-name">${h}</div></div><div class="score-box"><div class="score">${sh}</div><div class="score-sep">:</div><div class="score">${sa}</div></div><div class="team"><div class="team-badge">${a.charAt(0)}</div><div class="team-name">${a}</div></div></div></div>`;
+}
+async function loadMatches(){
+const c=document.getElementById('matches-container');
+try{
+const[e,u]=await Promise.all([apiFetch('fixtures',{league:EPL,date:today(),season:SEASON}),apiFetch('fixtures',{league:UCL,date:today(),season:SEASON})]);
+const all=[...(e.response||[]),...(u.response||[])];
+c.innerHTML=all.length?all.map(matchCard).join(''):'<div class="loading">No matches today</div>';
+}catch(e){c.innerHTML='<div class="error">Failed to load</div>';}
+}
+const hdr=`<div class="standing-header"><div>#</div><div>Club</div><div style="text-align:center">P</div><div style="text-align:center">W</div><div style="text-align:center">D</div><div style="text-align:center">L</div><div style="text-align:right">Pts</div></div>`;
+function sRow(t){const r=t.rank,n=t.team.name,p=t.all.played,w=t.all.win,d=t.all.draw,l=t.all.lose,pts=t.points;return`<div class="standing-row"><div class="rank ${r<=4?'top':''}">${r}</div><div>${n}</div><div class="stat">${p}</div><div class="stat">${w}</div><div class="stat">${d}</div><div class="stat">${l}</div><div class="pts">${pts}</div></div>`;}
+async function loadStandings(){
+try{
+const[e,u]=await Promise.all([apiFetch('standings',{league:EPL,season:SEASON}),apiFetch('standings',{league:UCL,season:SEASON})]);
+if(e.response&&e.response.length)document.getElementById('epl-standings').innerHTML=hdr+e.response[0].league.standings[0].slice(0,10).map(sRow).join('');
+if(u.response&&u.response.length)document.getElementById('ucl-standings').innerHTML=hdr+u.response[0].league.standings[0].slice(0,10).map(sRow).join('');
+}catch(e){document.getElementById('epl-standings').innerHTML='<div class="error">Failed</div>';}
+}
+loadMatches();
+setInterval(loadMatches,300000);
+</script>
+</body>
+</html>
